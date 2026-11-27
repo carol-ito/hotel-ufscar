@@ -1,6 +1,7 @@
 /** Gateway: o único lugar que chama fetch. Injeta o token, converte {"erro"} em exceção
  *  e leva o usuário ao login quando a API responde 401. */
-const BASE = (import.meta.env.VITE_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
+const API_PADRAO = import.meta.env.PROD ? "https://hotel-ufscar-v2.onrender.com" : "http://localhost:8000";
+const BASE = (import.meta.env.VITE_API_URL ?? API_PADRAO).replace(/\/$/, "");
 const CHAVE = "hotel.token";
 
 export class ApiError extends Error {
