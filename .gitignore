@@ -10,3 +10,5 @@ dist/
 coverage/
 .vscode/
 .idea/
+
+*.tsbuildinfo
