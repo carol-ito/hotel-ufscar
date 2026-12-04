@@ -20,8 +20,12 @@ class RelatorioRepository:
                     a.id AS acomodacao_id,
                     a.numero,
                     c.nome AS categoria,
+                    -- Sem reserva no período o LEFT JOIN traz r.* = NULL, e LEAST/GREATEST ignoram NULL
+                    -- (dariam fim - inicio = quarto 100% ocupado). Por isso o CASE explícito.
                     COALESCE(SUM(
-                        GREATEST(0, LEAST(r.data_saida, :fim) - GREATEST(r.data_entrada, :inicio))
+                        CASE WHEN r.id IS NULL THEN 0
+                             ELSE GREATEST(0, LEAST(r.data_saida, :fim) - GREATEST(r.data_entrada, :inicio))
+                        END
                     ), 0)::int AS diarias_ocupadas
                 FROM acomodacao a
                 JOIN categoria_acomodacao c ON c.id = a.categoria_id

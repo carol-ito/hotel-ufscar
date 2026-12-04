@@ -40,6 +40,40 @@ class RelatorioTests:
         assert quarto_1["diarias_ocupadas"] == 3
         assert Decimal(quarto_1["taxa_ocupacao"]) == Decimal("30.00")
 
+    def test_ocupacao_quarto_sem_reserva_no_periodo_fica_em_zero(self, client, gestao, recepcao, hospede):
+        """Regressão: LEFT JOIN sem reserva gera NULL e LEAST/GREATEST ignoram NULL -> quarto aparecia 100% ocupado."""
+        reserva_api = ReservaActivity(client, recepcao)
+        rel_api = RelatorioActivity(client, gestao)
+
+        # Quarto 1: reserva confirmada só em maio (5 noites). Quarto 2: reserva que termina antes do período.
+        # Quarto 3: nenhuma reserva. Período analisado: junho de 2028 (30 dias).
+        a = reserva_api.criar(hospede["id"], 1, "2028-05-10", "2028-05-15").json()
+        reserva_api.confirmar(a["id"])
+        b = reserva_api.criar(hospede["id"], 2, "2028-05-20", "2028-05-25").json()
+        reserva_api.confirmar(b["id"])
+        # Quarto 1 também tem 3 noites dentro de junho: 2028-06-10 a 2028-06-13.
+        c = reserva_api.criar(hospede["id"], 1, "2028-06-10", "2028-06-13").json()
+        reserva_api.confirmar(c["id"])
+
+        dados = rel_api.ocupacao("2028-06-01", "2028-07-01").json()
+        por_id = {x["acomodacao_id"]: x for x in dados["acomodacoes"]}
+        assert por_id[1]["diarias_ocupadas"] == 3
+        assert por_id[2]["diarias_ocupadas"] == 0          # tem reserva, mas fora do período
+        assert por_id[3]["diarias_ocupadas"] == 0          # nunca teve reserva
+        assert Decimal(por_id[3]["taxa_ocupacao"]) == Decimal("0.00")
+        assert dados["total_diarias_ocupadas"] == 3
+        assert dados["total_diarias_disponiveis"] == 30 * len(dados["acomodacoes"])
+
+    def test_ocupacao_ignora_pendente_e_cancelada(self, client, gestao, recepcao, hospede):
+        reserva_api = ReservaActivity(client, recepcao)
+        rel_api = RelatorioActivity(client, gestao)
+        pendente = reserva_api.criar(hospede["id"], 1, "2028-08-10", "2028-08-13").json()
+        cancelada = reserva_api.criar(hospede["id"], 2, "2028-08-10", "2028-08-13").json()
+        reserva_api.cancelar(cancelada["id"], "teste")
+        dados = rel_api.ocupacao("2028-08-01", "2028-09-01").json()
+        assert pendente["status"] == "PENDENTE"
+        assert dados["total_diarias_ocupadas"] == 0
+
     def test_relatorio_faturamento_consolida_diarias_servicos_e_pagamentos(self, client, gestao, recepcao, hospede):
         reserva_api = ReservaActivity(client, recepcao)
         servico_api = ServicoActivity(client, gestao)
