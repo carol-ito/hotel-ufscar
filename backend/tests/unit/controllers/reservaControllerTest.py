@@ -12,8 +12,8 @@ NOVA = NovaReservaIn(hospede_id=1, acomodacao_id=1, data_entrada=date(2026, 12, 
 
 class ReservaControllerTest:
     @pytest.mark.parametrize("status,acoes", [
-        ("PENDENTE", ["alterar", "confirmar", "cancelar"]), ("CONFIRMADA", ["alterar", "cancelar"]),
-        ("EM_ANDAMENTO", []), ("ENCERRADA", []), ("CANCELADA", [])])
+        ("PENDENTE", ["alterar", "confirmar", "cancelar"]), ("CONFIRMADA", ["alterar", "cancelar", "checkin"]),
+        ("EM_ANDAMENTO", ["checkout"]), ("ENCERRADA", []), ("CANCELADA", [])])
     def test_saida_informa_as_acoes_permitidas_pelo_estado(self, status, acoes):
         assert c._saida(reserva_obj(status=status)).acoes_permitidas == acoes
 
@@ -30,7 +30,7 @@ class ReservaControllerTest:
         service.listar.assert_called_once_with(status="PENDENTE", hospede_id=1, acomodacao_id=2,
                                                entrada_de=date(2026, 12, 1), entrada_ate=None, limite=2, offset=2)
         assert (pagina.total, pagina.limite, pagina.offset) == (9, 2, 2)
-        assert pagina.itens[1].acoes_permitidas == ["alterar", "cancelar"]
+        assert pagina.itens[1].acoes_permitidas == ["alterar", "cancelar", "checkin"]
 
     def test_obter_confirmar_e_alterar_delegam(self):
         service = Mock(obter=Mock(return_value=reserva_obj()), confirmar=Mock(return_value=reserva_obj(status="CONFIRMADA")),

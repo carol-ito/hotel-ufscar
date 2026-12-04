@@ -13,13 +13,20 @@ from app.models import Usuario
 from app.repositories.acomodacaoRepository import (AcomodacaoRepository, CaracteristicaRepository,
                                                     CategoriaRepository)
 from app.repositories.hospedeRepository import HospedeRepository
+from app.repositories.pagamentoRepository import PagamentoRepository
 from app.repositories.reservaRepository import ReservaRepository
 from app.repositories.usuarioRepository import UsuarioRepository
 from app.services.acomodacaoService import AcomodacaoService, CatalogoService
 from app.services.authService import AuthService
 from app.services.disponibilidadeService import DisponibilidadeService
 from app.services.hospedeService import HospedeService
+from app.services.hospedagemService import HospedagemService
+from app.services.pagamentoService import PagamentoService
 from app.services.reservaService import ReservaService
+from app.repositories.servicoRepository import LancamentoServicoRepository, ServicoRepository
+from app.services.servicoService import ServicoService
+from app.repositories.relatorioRepository import RelatorioRepository
+from app.services.relatorioService import RelatorioService
 
 GESTAO, RECEPCAO = "GESTAO", "RECEPCAO"
 _bearer = HTTPBearer(auto_error=False)
@@ -80,3 +87,27 @@ def get_reserva_service(session: Session = SESSAO,
     for tipo in EVENTOS_QUE_ATUALIZAM_STATUS:
         bus.subscribe(tipo, assinante)
     return ReservaService(reservas, HospedeRepository(session), acomodacoes, bus, relogio)
+
+
+def get_pagamento_service(session: Session = SESSAO) -> PagamentoService:
+    return PagamentoService(PagamentoRepository(session), ReservaRepository(session))
+
+
+def get_hospedagem_service(session: Session = SESSAO,
+                           relogio: Relogio = Depends(get_relogio)) -> HospedagemService:
+    reservas, acomodacoes = ReservaRepository(session), AcomodacaoRepository(session)
+    bus = EventBus()
+    assinante = AtualizarStatusAcomodacao(acomodacoes, reservas, relogio.hoje)
+    for tipo in EVENTOS_QUE_ATUALIZAM_STATUS:
+        bus.subscribe(tipo, assinante)
+    return HospedagemService(reservas, PagamentoRepository(session), bus, relogio)
+
+def get_servico_service(session: Session = SESSAO) -> ServicoService:
+    return ServicoService(
+        ServicoRepository(session),
+        LancamentoServicoRepository(session),
+        ReservaRepository(session),
+    )
+    
+def get_relatorio_service(session: Session = SESSAO) -> RelatorioService:
+    return RelatorioService(RelatorioRepository(session))

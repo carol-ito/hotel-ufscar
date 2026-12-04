@@ -6,7 +6,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hotel}
       POSTGRES_DB: ${POSTGRES_DB:-hotel}
     ports:
-      - "5432:5432"
+      - "5439:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
       # Scripts abaixo rodam só na PRIMEIRA criação do volume, em ordem alfabética
