@@ -20,3 +20,6 @@ class BaseActivity:
 
     def _patch(self, caminho, json):
         return self.client.patch(caminho, headers=self.headers, json=json)
+    
+    def _delete(self, path: str):
+        return self.client.delete(path, headers=self.headers)

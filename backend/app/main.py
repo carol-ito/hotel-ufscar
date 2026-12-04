@@ -5,8 +5,17 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app.controllers import (acomodacaoController, authController, catalogoController, disponibilidadeController,
-                             hospedeController, reservaController)
+from app.controllers import (
+    acomodacaoController,
+    authController,
+    catalogoController,
+    disponibilidadeController,
+    hospedeController,
+    pagamentoController,
+    relatorioController,
+    reservaController,
+    servicoController,
+)
 from app.core.config import get_settings
 from app.core.database import get_engine
 from app.core.errors import DominioError
@@ -53,7 +62,8 @@ def create_app() -> FastAPI:
         return {"status": "ok", "banco": "conectado"}
 
     for modulo in (authController, hospedeController, catalogoController, acomodacaoController,
-                   disponibilidadeController, reservaController):
+                   disponibilidadeController, reservaController, pagamentoController, servicoController,
+                   relatorioController):
         app.include_router(modulo.router)
     return app
 

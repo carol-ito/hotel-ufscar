@@ -21,3 +21,21 @@ class ReservaActivity(BaseActivity):
 
     def cancelar(self, id_: int, motivo: str | None = None, com_corpo: bool = True):
         return self._post(f"/reservas/{id_}/cancelar", ({"motivo": motivo} if motivo else {}) if com_corpo else None)
+
+    def checkin(self, id_: int):
+        return self._post(f"/reservas/{id_}/checkin")
+
+    def checkout(self, id_: int):
+        return self._post(f"/reservas/{id_}/checkout")
+
+    def pagar(self, id_: int, valor: str, metodo: str = "PIX", observacao: str | None = None):
+        corpo = {"valor": valor, "metodo": metodo}
+        if observacao is not None:
+            corpo["observacao"] = observacao
+        return self._post(f"/reservas/{id_}/pagamentos", corpo)
+    
+    def listar_pagamentos(self, id_: int):
+        return self._get(f"/reservas/{id_}/pagamentos")
+
+    def conta(self, id_: int):
+        return self._get(f"/reservas/{id_}/conta")

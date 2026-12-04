@@ -142,3 +142,37 @@ def reserva_obj(id_=1, status="PENDENTE"):
     return SimpleNamespace(**{**base.__dict__, "id": id_, "hospede": hospede_obj(),
                               "acomodacao": SimpleNamespace(id=1, numero="101", capacidade=2),
                               "acomodacao_id": 1, "noites": 2, "criada_em": AGORA})
+
+class FakePagamentoRepository:
+    def __init__(self, reservas_repo: FakeReservaRepository | None = None):
+        self.itens: dict[int, SimpleNamespace] = {}
+        self._seq = 0
+        self.reservas_repo = reservas_repo
+        self.servicos_por_reserva: dict[int, Decimal] = {}
+
+    def add(self, p):
+        self._seq += 1
+        p.id = self._seq
+        p.pago_em = AGORA
+        self.itens[p.id] = p
+        return p
+
+    def listar_da_reserva(self, reserva_id: int):
+        return [p for p in self.itens.values() if p.reserva_id == reserva_id]
+
+    def obter_conta(self, reserva_id: int):
+        if self.reservas_repo is None:
+            return None
+        r = self.reservas_repo.get(reserva_id)
+        if r is None:
+            return None
+        diarias = Decimal("0.00") if r.status == "CANCELADA" else Decimal(r.valor_total)
+        servicos = self.servicos_por_reserva.get(reserva_id, Decimal("0.00"))
+        pago = sum((Decimal(p.valor) for p in self.listar_da_reserva(reserva_id)), Decimal("0.00"))
+        return {
+            "reserva_id": reserva_id,
+            "total_diarias": diarias,
+            "total_servicos": servicos,
+            "total_pago": pago,
+            "saldo": diarias + servicos - pago,
+        }

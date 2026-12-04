@@ -57,7 +57,7 @@ class ReservaTests:
         r = reserva_api.criar(hospede["id"]).json()
         ok = reserva_api.confirmar(r["id"])
         assert ok.status_code == 200 and ok.json()["status"] == "CONFIRMADA" and ok.json()["confirmada_em"]
-        assert set(ok.json()["acoes_permitidas"]) == {"alterar", "cancelar"}
+        assert set(ok.json()["acoes_permitidas"]) == {"alterar", "checkin", "cancelar"}
         assert reserva_api.confirmar(r["id"]).status_code == 409
         reserva_api.cancelar(r["id"])
         assert reserva_api.cancelar(r["id"]).status_code == 409
@@ -132,3 +132,45 @@ class ReservaTests:
         assert sorted(resultados) == [201, 409]
         with banco.connect() as conn:
             assert conn.execute(text("SELECT count(*) FROM reserva WHERE acomodacao_id = 3")).scalar() == 1
+
+    def test_ciclo_completo_checkin_pagamento_e_checkout(self, reserva_api, acomodacao_api, hospede):
+        # 1. Cria pendente (hoje = 2026-11-06 no relógio fixo, 2 diárias de 150.00 = 300.00)
+        r = reserva_api.criar(hospede["id"], 1, "2026-11-06", "2026-11-08").json()
+        assert acomodacao_api.status_de(1) == "LIVRE"
+
+        # 2. Confirma -> quarto RESERVADO, ação checkin liberada
+        conf = reserva_api.confirmar(r["id"])
+        assert conf.status_code == 200
+        assert "checkin" in conf.json()["acoes_permitidas"]
+        assert acomodacao_api.status_de(1) == "RESERVADO"
+
+        # 3. Check-in -> status EM_ANDAMENTO, quarto OCUPADO, ação checkout liberada
+        ci = reserva_api.checkin(r["id"])
+        assert ci.status_code == 200
+        assert ci.json()["status"] == "EM_ANDAMENTO" and ci.json()["checkin_em"] is not None
+        assert ci.json()["acoes_permitidas"] == ["checkout"]
+        assert acomodacao_api.status_de(1) == "OCUPADO"
+
+        # 4. Consulta conta e tenta check-out com saldo em aberto -> recusado (422)
+        conta_inicial = reserva_api.conta(r["id"])
+        assert conta_inicial.status_code == 200 and conta_inicial.json()["saldo"] == "300.00"
+        assert reserva_api.checkout(r["id"]).status_code == 422
+        assert acomodacao_api.status_de(1) == "OCUPADO"
+
+        # 5. Paga o valor total -> saldo zera e check-out encerra a reserva liberando o quarto
+        pg = reserva_api.pagar(r["id"], "300.00", "PIX", "Quitação na saída")
+        assert pg.status_code == 201
+        assert reserva_api.conta(r["id"]).json()["saldo"] == "0.00"
+
+        co = reserva_api.checkout(r["id"])
+        assert co.status_code == 200
+        assert co.json()["status"] == "ENCERRADA" and co.json()["checkout_em"] is not None
+        assert co.json()["acoes_permitidas"] == []
+        assert acomodacao_api.status_de(1) == "LIVRE"
+
+    def test_checkin_e_checkout_transicoes_invalidas_409(self, reserva_api, hospede):
+        r = reserva_api.criar(hospede["id"]).json()
+        assert reserva_api.checkin(r["id"]).status_code == 409     # ainda PENDENTE
+        assert reserva_api.checkout(r["id"]).status_code == 409    # ainda PENDENTE
+        reserva_api.confirmar(r["id"])
+        assert reserva_api.checkout(r["id"]).status_code == 409    # apenas CONFIRMADA
